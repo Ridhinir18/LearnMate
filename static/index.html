@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LearnMate - AI Learning Assistant</title>
+
+  <!-- KaTeX shows maths symbols nicely (free library) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+  <!-- marked turns markdown (tables, bold) into html, DOMPurify makes it safe -->
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+
+  <style>
+    body { font-family: Arial, sans-serif; background: #f2f5fa; margin: 0; color: #222; }
+    header { background: #2b4c7e; color: white; padding: 15px 25px; }
+    header h1 { margin: 0; font-size: 22px; }
+    .tabs { background: #1f3a63; padding: 0 20px; }
+    .tabs button { background: none; border: none; color: #cfd9ea; padding: 12px 18px; font-size: 15px; cursor: pointer; }
+    .tabs button.active { background: #f2f5fa; color: #1f3a63; font-weight: bold; }
+    .page { display: none; max-width: 900px; margin: 20px auto; padding: 0 15px; }
+    .page.show { display: block; }
+    .box { background: white; padding: 18px; border-radius: 8px; margin-bottom: 15px; box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
+    label { display: block; margin: 10px 0 4px; font-weight: bold; font-size: 14px; }
+    input[type=text], textarea { width: 100%; padding: 9px; border: 1px solid #bbb; border-radius: 5px; box-sizing: border-box; font-size: 14px; }
+    textarea { height: 110px; }
+    .btn { background: #2b4c7e; color: white; border: none; padding: 9px 18px; border-radius: 5px; cursor: pointer; margin-top: 12px; font-size: 14px; }
+    .btn:hover { background: #1f3a63; }
+    .msg { margin-top: 10px; font-size: 14px; color: #555; }
+    .answer { line-height: 1.6; overflow-x: auto; }
+    .answer table, .question table { border-collapse: collapse; margin: 8px 0; }
+    .answer th, .answer td, .question th, .question td { border: 1px solid #bbb; padding: 6px 10px; }
+    .answer th { background: #e3ebf8; }
+    select { padding: 8px; border-radius: 5px; border: 1px solid #bbb; font-size: 14px; }
+    input[type=number] { padding: 8px; width: 90px; border: 1px solid #bbb; border-radius: 5px; font-size: 14px; }
+    .or { text-align: center; color: #777; font-size: 13px; margin: 8px 0 0; }
+    .btn2 { background: #3b7d4f; }
+    .btn2:hover { background: #2c6a3e; }
+    .tag-notes { background: #d9f2de; color: #1d6b2f; padding: 3px 9px; border-radius: 10px; font-size: 12px; }
+    .tag-general { background: #fff0cc; color: #8a6100; padding: 3px 9px; border-radius: 10px; font-size: 12px; }
+    .question { border-bottom: 1px solid #ddd; padding: 12px 0; }
+    .option { display: block; width: 100%; text-align: left; background: #f6f8fc; border: 1px solid #c8d1e0; padding: 8px; margin: 5px 0; border-radius: 5px; cursor: pointer; font-size: 14px; }
+    .option.right { background: #c9f0d0; border-color: #4caf50; }
+    .option.wrong { background: #f8d0d0; border-color: #e05252; }
+    .explain { display: none; background: #eef3fb; padding: 8px; border-radius: 5px; margin-top: 6px; font-size: 14px; }
+    .score { font-size: 18px; font-weight: bold; }
+    .tree ul { list-style: none; padding-left: 28px; border-left: 2px solid #9fb3d1; margin: 4px 0 4px 10px; }
+    .tree li { margin: 6px 0; }
+    .node { display: inline-block; background: #e3ebf8; border: 1px solid #9fb3d1; padding: 5px 10px; border-radius: 6px; cursor: pointer; }
+    .node:hover { background: #d3e0f5; }
+    .node-desc { white-space: pre-line; font-size: 13px; color: #555; margin: 3px 0 0 6px; display: none; }
+    .tree a { text-decoration: none; margin-left: 6px; }
+  </style>
+</head>
+<body>
+
+<header><h1>LearnMate - AI Learning Assistant</h1></header>
+
+<div class="tabs">
+  <button id="btn-doubt" class="active" onclick="showTab('doubt')">Doubt Solver</button>
+  <button id="btn-test" onclick="showTab('test')">Test Series</button>
+  <button id="btn-map" onclick="showTab('map')">Mind Map</button>
+</div>
+
+
+<!-- ================= TAB 1 : DOUBT SOLVER ================= -->
+<div id="page-doubt" class="page show">
+
+  <div class="box">
+    <h3>1. Upload study material (teacher)</h3>
+    <label>What are you uploading?</label>
+    <select id="uploadType" onchange="changeUploadType()">
+      <option value="pdf">PDF document</option>
+      <option value="youtube">YouTube video link</option>
+    </select>
+
+    <div id="uploadPdfBox">
+      <label>Choose PDF</label>
+      <input type="file" id="pdfFile" accept=".pdf">
+    </div>
+    <div id="uploadYoutubeBox" style="display:none;">
+      <label>YouTube link</label>
+      <input type="text" id="youtubeLink" placeholder="https://www.youtube.com/watch?v=...">
+    </div>
+
+    <button class="btn" onclick="uploadMaterial()">Upload</button>
+    <div class="msg" id="uploadMsg"></div>
+  </div>
+
+  <div class="box">
+    <h3>2. Ask your doubt (student)</h3>
+    <label>Your question</label>
+    <textarea id="doubtQuestion" placeholder="Type your question here"></textarea>
+    <button class="btn" onclick="askDoubt()">Ask</button>
+    <div class="msg" id="doubtMsg"></div>
+  </div>
+
+  <div class="box" id="doubtResultBox" style="display:none;">
+    <div id="doubtTag"></div>
+    <div class="answer" id="doubtAnswer"></div>
+  </div>
+</div>
+
+
+<!-- ================= TAB 2 : TEST SERIES ================= -->
+<div id="page-test" class="page">
+
+  <div class="box">
+    <h3>Make a test from a file</h3>
+    <label>Secret token (given by the teacher / admin)</label>
+    <input type="text" id="testToken" placeholder="the JWT_SECRET_KEY from .env">
+
+    <label>File (PDF, DOCX, TXT, CSV or XLSX)</label>
+    <input type="file" id="testFile" accept=".pdf,.docx,.txt,.csv,.xlsx">
+
+    <label>What is in this file?</label>
+    <select id="testMode">
+      <option value="generate">It is NOTES - create new questions from it</option>
+      <option value="extract">It already has questions - just collect them</option>
+    </select>
+
+    <label>How many questions do you need? (1 to 100)</label>
+    <input type="number" id="testCount" value="10" min="1" max="100">
+    <span class="msg">(in "collect" mode, 0 means all questions)</span>
+
+    <br>
+    <button class="btn" onclick="makeTest()">Make Test</button>
+    <div class="msg" id="testMsg"></div>
+  </div>
+
+  <div class="box" id="testBox" style="display:none;">
+    <div class="score" id="scoreText"></div>
+    <div id="questionList"></div>
+    <button class="btn" onclick="downloadJson()">Download JSON</button>
+  </div>
+</div>
+
+
+<!-- ================= TAB 3 : MIND MAP ================= -->
+<div id="page-map" class="page">
+
+  <div class="box">
+    <h3>Make a study roadmap</h3>
+    <div class="msg">Give your syllabus. You get a tree showing which topic to study first.</div>
+
+    <label>What are you giving?</label>
+    <select id="mapType" onchange="changeMapType()">
+      <option value="file">Syllabus file (PDF, DOCX, TXT, CSV, XLSX)</option>
+      <option value="youtube">YouTube video link</option>
+      <option value="web">Web page link</option>
+    </select>
+
+    <div id="mapFileBox">
+      <label>Choose file</label>
+      <input type="file" id="mapFile" accept=".pdf,.docx,.txt,.csv,.xlsx">
+    </div>
+    <div id="mapYoutubeBox" style="display:none;">
+      <label>YouTube link</label>
+      <input type="text" id="mapYoutube" placeholder="https://www.youtube.com/watch?v=...">
+    </div>
+    <div id="mapWebBox" style="display:none;">
+      <label>Web page link</label>
+      <input type="text" id="mapWeb" placeholder="https://...">
+    </div>
+
+    <button class="btn" onclick="makeMap()">Make Roadmap</button>
+    <div class="msg" id="mapMsg"></div>
+  </div>
+
+  <div class="box" id="mapBox" style="display:none;">
+    <h3 id="mapTitle"></h3>
+    <div class="msg" id="mapNote"></div>
+    <div class="msg">Numbers show the order to study. Click a box to see how to study it.</div>
+    <div class="tree" id="mapTree"></div>
+    <button class="btn" onclick="downloadMapJson()">Download JSON</button>
+    <button class="btn btn2" onclick="downloadMapPdf()">Download PDF</button>
+    <div class="msg" id="mapDownloadMsg"></div>
+  </div>
+</div>
+
+
+<script>
+  // -------- small helper functions --------
+
+  // show one tab and hide the others
+  function showTab(name) {
+    var names = ["doubt", "test", "map"];
+    for (var i = 0; i < names.length; i++) {
+      document.getElementById("page-" + names[i]).classList.remove("show");
+      document.getElementById("btn-" + names[i]).classList.remove("active");
+    }
+    document.getElementById("page-" + name).classList.add("show");
+    document.getElementById("btn-" + name).classList.add("active");
+  }
+
+  // draw maths symbols (KaTeX) inside one html element
+  function showMaths(element) {
+    if (window.renderMathInElement) {
+      renderMathInElement(element, {
+        delimiters: [
+          { left: "$$", right: "$$", display: true },
+          { left: "\\[", right: "\\]", display: true },
+          { left: "\\(", right: "\\)", display: false },
+          { left: "$", right: "$", display: false }
+        ],
+        throwOnError: false
+      });
+    }
+  }
+
+  function escapeHtml(text) {
+    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  // turn markdown text (with tables, bold and maths) into safe html
+  // Step 1: hide the maths so markdown does not break it
+  // Step 2: markdown -> html, then clean it
+  // Step 3: put the maths back (KaTeX draws it later)
+  function markdownToHtml(text) {
+    var saved = [];
+    var pattern = /\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]+?\$/g;
+    text = text.replace(pattern, function (m) {
+      saved.push(m);
+      return "MATHPART" + (saved.length - 1) + "END";
+    });
+
+    // a table must start on its own line
+    text = text.replace(/^([^|\n][^\n]*)\n(?=\|)/gm, "$1\n\n");
+
+    var html = text;
+    if (window.marked) { html = marked.parse(text); } else { html = escapeHtml(text).replace(/\n/g, "<br>"); }
+    if (window.DOMPurify) { html = DOMPurify.sanitize(html); }
+
+    html = html.replace(/MATHPART(\d+)END/g, function (m, n) {
+      return escapeHtml(saved[Number(n)]);
+    });
+    return html;
+  }
+
+  // put markdown + maths inside an element
+  function showRich(element, text) {
+    element.innerHTML = markdownToHtml(text);
+    showMaths(element);
+  }
+
+  // read the error text sent by the server
+  async function getError(response) {
+    try {
+      var data = await response.json();
+      return data.detail || "Something went wrong";
+    } catch (e) {
+      return "Something went wrong";
+    }
+  }
+
+
+  // -------- TAB 1 : doubt solver --------
+
+  function changeUploadType() {
+    var type = document.getElementById("uploadType").value;
+    document.getElementById("uploadPdfBox").style.display = (type === "pdf") ? "block" : "none";
+    document.getElementById("uploadYoutubeBox").style.display = (type === "youtube") ? "block" : "none";
+  }
+
+  async function uploadMaterial() {
+    var type = document.getElementById("uploadType").value;
+    var msg = document.getElementById("uploadMsg");
+
+    if (type === "pdf") {
+      var file = document.getElementById("pdfFile").files[0];
+      if (!file) { msg.innerText = "Please choose a PDF first."; return; }
+      msg.innerText = "Uploading and reading the PDF... please wait.";
+      var formData = new FormData();
+      formData.append("file", file);
+      try {
+        var response = await fetch("/upload-pdf", { method: "POST", body: formData });
+        if (!response.ok) { msg.innerText = "Error: " + await getError(response); return; }
+        var data = await response.json();
+        msg.innerText = "Done! " + data.chunks_generated + " parts saved. Students can now ask doubts.";
+      } catch (e) {
+        msg.innerText = "Could not reach the server.";
+      }
+    } else {
+      var link = document.getElementById("youtubeLink").value.trim();
+      if (!link) { msg.innerText = "Please paste a YouTube link."; return; }
+      msg.innerText = "Sending the video...";
+      try {
+        var response2 = await fetch("/process-youtube", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: link })
+        });
+        if (!response2.ok) { msg.innerText = "Error: " + await getError(response2); return; }
+        msg.innerText = "The video is being processed. Wait about a minute, then students can ask doubts.";
+      } catch (e) {
+        msg.innerText = "Could not reach the server.";
+      }
+    }
+  }
+
+  async function askDoubt() {
+    var question = document.getElementById("doubtQuestion").value.trim();
+    var msg = document.getElementById("doubtMsg");
+    if (!question) { msg.innerText = "Please type a question."; return; }
+
+    msg.innerText = "Thinking...";
+    document.getElementById("doubtResultBox").style.display = "none";
+
+    try {
+      var response = await fetch("/ask-doubt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: question })
+      });
+      if (!response.ok) { msg.innerText = "Error: " + await getError(response); return; }
+
+      var data = await response.json();
+      msg.innerText = "";
+
+      if (data.from_notes) {
+        document.getElementById("doubtTag").innerHTML = '<span class="tag-notes">From the teacher\'s material</span>';
+      } else {
+        document.getElementById("doubtTag").innerHTML = '<span class="tag-general">Not found in the uploaded material - general answer</span>';
+      }
+
+      var answerBox = document.getElementById("doubtAnswer");
+      document.getElementById("doubtResultBox").style.display = "block";
+      showRich(answerBox, data.answer);
+    } catch (e) {
+      msg.innerText = "Could not reach the server.";
+    }
+  }
+
+
+  // -------- TAB 2 : test series --------
+
+  var allQuestions = [];
+  var testData = null;
+  var rightCount = 0;
+  var answeredCount = 0;
+
+  async function makeTest() {
+    var token = document.getElementById("testToken").value.trim();
+    var file = document.getElementById("testFile").files[0];
+    var msg = document.getElementById("testMsg");
+    if (!token) { msg.innerText = "Please enter the token."; return; }
+    if (!file) { msg.innerText = "Please choose a file."; return; }
+
+    msg.innerText = "Reading the file and making questions... this can take a minute.";
+    document.getElementById("testBox").style.display = "none";
+
+    var formData = new FormData();
+    formData.append("file", file);
+    formData.append("num_questions", document.getElementById("testCount").value || "10");
+    formData.append("mode", document.getElementById("testMode").value);
+
+    try {
+      var response = await fetch("/generate", {
+        method: "POST",
+        headers: { "Token": token },
+        body: formData
+      });
+      if (!response.ok) { msg.innerText = "Error: " + await getError(response); return; }
+
+      testData = await response.json();
+      allQuestions = testData.questions;
+      var info = testData.metadata || {};
+      var text = "Done! " + allQuestions.length + " questions made";
+      if (info.requested_questions) { text += " (you asked for " + info.requested_questions + ")"; }
+      text += ".";
+      if (info.parts_failed) { text += " " + info.parts_failed + " part(s) of the file could not be read by the AI."; }
+      msg.innerText = text;
+      showQuestions();
+    } catch (e) {
+      msg.innerText = "Could not reach the server.";
+    }
+  }
+
+  function showQuestions() {
+    rightCount = 0;
+    answeredCount = 0;
+    var list = document.getElementById("questionList");
+    list.innerHTML = "";
+
+    for (var i = 0; i < allQuestions.length; i++) {
+      var q = allQuestions[i];
+
+      var div = document.createElement("div");
+      div.className = "question";
+
+      var title = document.createElement("div");
+      showRich(title, (i + 1) + ". " + q.Question);
+      div.appendChild(title);
+
+      var explain = document.createElement("div");
+      explain.className = "explain";
+      showRich(explain, "**Answer:** " + q.RightAnswer + "\n\n" + q.Explanation);
+
+      for (var j = 0; j < q.Options.length; j++) {
+        var button = document.createElement("button");
+        button.className = "option";
+        button.innerHTML = markdownToHtml(String(q.Options[j])).replace(/^<p>|<\/p>\s*$/g, "");
+        button.setAttribute("data-text", String(q.Options[j]).trim());
+        button.onclick = makeClickFunction(button, div, q, explain);
+        div.appendChild(button);
+      }
+
+      div.appendChild(explain);
+      list.appendChild(div);
+    }
+
+    document.getElementById("testBox").style.display = "block";
+    updateScore();
+    showMaths(list);
+  }
+
+  // this function remembers which button / question was clicked
+  function makeClickFunction(button, div, q, explain) {
+    return function () {
+      if (div.getAttribute("done") === "yes") { return; }   // already answered
+      div.setAttribute("done", "yes");
+      answeredCount++;
+
+      var isRight = button.getAttribute("data-text") === q.RightAnswer.trim();
+      if (isRight) {
+        button.classList.add("right");
+        rightCount++;
+      } else {
+        button.classList.add("wrong");
+        // also show the right one in green
+        var allButtons = div.getElementsByClassName("option");
+        for (var k = 0; k < allButtons.length; k++) {
+          if (allButtons[k].getAttribute("data-text") === q.RightAnswer.trim()) {
+            allButtons[k].classList.add("right");
+          }
+        }
+      }
+      explain.style.display = "block";
+      updateScore();
+    };
+  }
+
+  function updateScore() {
+    document.getElementById("scoreText").innerText =
+      "Score: " + rightCount + " / " + allQuestions.length + "   (answered " + answeredCount + ")";
+  }
+
+  function downloadJson() {
+    var text = JSON.stringify(testData, null, 2);
+    var blob = new Blob([text], { type: "application/json" });
+    var link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "test_series.json";
+    link.click();
+  }
+
+
+  // -------- TAB 3 : mind map --------
+
+  var lastMap = null;     // the last mind map result (used for downloads)
+
+  function changeMapType() {
+    var type = document.getElementById("mapType").value;
+    document.getElementById("mapFileBox").style.display = (type === "file") ? "block" : "none";
+    document.getElementById("mapYoutubeBox").style.display = (type === "youtube") ? "block" : "none";
+    document.getElementById("mapWebBox").style.display = (type === "web") ? "block" : "none";
+  }
+
+  async function makeMap() {
+    var type = document.getElementById("mapType").value;
+    var msg = document.getElementById("mapMsg");
+    var formData = new FormData();
+    formData.append("source_type", type);
+
+    if (type === "file") {
+      var file = document.getElementById("mapFile").files[0];
+      if (!file) { msg.innerText = "Please choose a file."; return; }
+      formData.append("file", file);
+    } else if (type === "youtube") {
+      var youtube = document.getElementById("mapYoutube").value.trim();
+      if (!youtube) { msg.innerText = "Please paste a YouTube link."; return; }
+      formData.append("youtube_url", youtube);
+    } else {
+      var web = document.getElementById("mapWeb").value.trim();
+      if (!web) { msg.innerText = "Please paste a web page link."; return; }
+      formData.append("web_link", web);
+    }
+
+    msg.innerText = "Making the roadmap...";
+    document.getElementById("mapBox").style.display = "none";
+
+    try {
+      var response = await fetch("/mindmap/generate", { method: "POST", body: formData });
+      if (!response.ok) { msg.innerText = "Error: " + await getError(response); return; }
+
+      var result = await response.json();
+      lastMap = result;
+      msg.innerText = "";
+      document.getElementById("mapTitle").innerText = result.topic;
+      document.getElementById("mapNote").innerText = result.note || "";
+      drawTree(result.data.nodes, result.data.edges);
+      document.getElementById("mapBox").style.display = "block";
+    } catch (e) {
+      msg.innerText = "Could not reach the server.";
+    }
+  }
+
+  function saveBlob(blob, name) {
+    var link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = name;
+    link.click();
+  }
+
+  function downloadMapJson() {
+    if (!lastMap) { return; }
+    saveBlob(new Blob([JSON.stringify(lastMap, null, 2)], { type: "application/json" }), "mindmap.json");
+  }
+
+  async function downloadMapPdf() {
+    if (!lastMap) { return; }
+    var msg = document.getElementById("mapDownloadMsg");
+    msg.innerText = "Making the PDF...";
+    try {
+      var response = await fetch("/mindmap/export-pdf", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic: lastMap.topic, data: lastMap.data, base_url: window.location.origin })
+      });
+      if (!response.ok) { msg.innerText = "Error: " + await getError(response); return; }
+      saveBlob(await response.blob(), "mindmap.pdf");
+      msg.innerText = "";
+    } catch (e) {
+      msg.innerText = "Could not reach the server.";
+    }
+  }
+
+  // build the tree using nested lists
+  function drawTree(nodes, edges) {
+    var nodeById = {};      // id -> node
+    var childrenOf = {};    // id -> list of child ids
+    var hasParent = {};
+
+    for (var i = 0; i < nodes.length; i++) {
+      nodeById[nodes[i].id] = nodes[i];
+      childrenOf[nodes[i].id] = [];
+    }
+    for (var j = 0; j < edges.length; j++) {
+      if (childrenOf[edges[j].source]) {
+        childrenOf[edges[j].source].push(edges[j].target);
+        hasParent[edges[j].target] = true;
+      }
+    }
+
+    var treeDiv = document.getElementById("mapTree");
+    treeDiv.innerHTML = "";
+
+    for (var k = 0; k < nodes.length; k++) {
+      if (!hasParent[nodes[k].id]) {          // this is the root
+        treeDiv.appendChild(makeBranch(nodes[k].id, nodeById, childrenOf));
+      }
+    }
+  }
+
+  // makes one <li> for a node and, again and again, for its children
+  function makeBranch(id, nodeById, childrenOf) {
+    var node = nodeById[id];
+    var li = document.createElement("li");
+
+    var box = document.createElement("span");
+    box.className = "node";
+    box.innerText = node.data.label;
+    li.appendChild(box);
+
+    // link icon
+    if (node.data.link) {
+      var a = document.createElement("a");
+      a.href = node.data.link;
+      a.target = "_blank";
+      a.innerText = "🔗";
+      li.appendChild(a);
+    }
+
+    // description (hidden until click)
+    var desc = document.createElement("div");
+    desc.className = "node-desc";
+    desc.innerText = node.data.description;
+    li.appendChild(desc);
+
+    box.onclick = function () {
+      desc.style.display = (desc.style.display === "block") ? "none" : "block";
+    };
+
+    var kids = childrenOf[id];
+    if (kids.length > 0) {
+      var ul = document.createElement("ul");
+      for (var i = 0; i < kids.length; i++) {
+        ul.appendChild(makeBranch(kids[i], nodeById, childrenOf));
+      }
+      li.appendChild(ul);
+    }
+
+    var wrapper = document.createElement("ul");
+    wrapper.style.borderLeft = "none";
+    wrapper.style.paddingLeft = "0";
+    wrapper.appendChild(li);
+    return wrapper;
+  }
+</script>
+
+</body>
+</html>
